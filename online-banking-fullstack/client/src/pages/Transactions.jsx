@@ -7,10 +7,34 @@ export default function Transactions() {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [error, setError] = useState('');
   useEffect(() => { api.get('/banking/transactions').then(r => setItems(r.data.transactions)).catch(() => setError('Unable to load transactions.')); }, []);
-  const visible = items.filter(t => (filter === 'ALL' || t.transaction_type === filter) &&
-    `${t.description} ${t.reference_no} ${t.transaction_type}`.toLowerCase().includes(search.toLowerCase()));
+  const visible = items.filter(t => {
+  const transactionDate = new Date(t.created_at);
+
+  const matchesType =
+    filter === 'ALL' || t.transaction_type === filter;
+
+  const matchesSearch =
+    `${t.description} ${t.reference_no} ${t.transaction_type}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+  const matchesFromDate =
+    !fromDate ||
+    transactionDate >= new Date(`${fromDate}T00:00:00`);
+
+  const matchesToDate =
+    !toDate ||
+    transactionDate < new Date(
+      new Date(`${toDate}T00:00:00`).getTime() + 86400000
+    );
+
+  return matchesType && matchesSearch &&
+    matchesFromDate && matchesToDate;
+  });
   function exportCsv() {
     const header = ['Reference','Type','Amount','Balance After','Description','Date'];
     const rows = visible.map(t => [t.reference_no,t.transaction_type,t.amount,t.balance_after,t.description,new Date(t.created_at).toISOString()]);
@@ -22,11 +46,49 @@ export default function Transactions() {
     <div className="page-heading"><div><div className="eyebrow">ACCOUNT ACTIVITY</div><h1>Transaction history</h1><p>Review and export your recent account activity.</p></div><button className="btn btn-primary" onClick={exportCsv}><Download size={16}/> Export CSV</button></div>
     {error && <div className="alert alert-danger">{error}</div>}
     <div className="content-card">
-      <div className="filters-row"><div className="filter-search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search transactions…"/></div>
-        <select className="form-select filter-select" value={filter} onChange={e => setFilter(e.target.value)}>
-          <option value="ALL">All transactions</option><option value="DEPOSIT">Deposits</option><option value="WITHDRAWAL">Withdrawals</option><option value="TRANSFER_IN">Transfers received</option><option value="TRANSFER_OUT">Transfers sent</option><option value="BILL_PAYMENT">Bill payments</option>
+      
+      <div className="filters-row">
+        <div className="filter-search">
+          <Search size={17} />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search transactions…"
+          />
+        </div>
+
+        <select
+          className="form-select filter-select"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+        >
+          <option value="ALL">All transactions</option>
+          <option value="DEPOSIT">Deposits</option>
+          <option value="WITHDRAWAL">Withdrawals</option>
+          <option value="TRANSFER_IN">Transfers received</option>
+          <option value="TRANSFER_OUT">Transfers sent</option>
+          <option value="BILL_PAYMENT">Bill payments</option>
         </select>
+
+        {/* NEW: From date filter */}
+        <input
+          type="date"
+          className="form-control"
+          value={fromDate}
+          onChange={e => setFromDate(e.target.value)}
+          aria-label="From date"
+        />
+
+        {/* NEW: To date filter */}
+        <input
+          type="date"
+          className="form-control"
+          value={toDate}
+          onChange={e => setToDate(e.target.value)}
+          aria-label="To date"
+        />
       </div>
+
       <TransactionTable transactions={visible}/>
       <div className="table-footer">Showing {visible.length} of {items.length} transactions · Most recent first</div>
     </div>
